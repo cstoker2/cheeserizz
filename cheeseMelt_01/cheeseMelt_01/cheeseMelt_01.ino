@@ -1,5 +1,5 @@
 //cheeseMelt_01.ino  use raspberry Pi Pico 2 on waveshare 2350 Tiny
-#define versionIndex 02  //12-01-2026
+#define versionIndex 03  //bump whenever tweaks made 12-01-2026
 #include <PIO_DShot.h>
 #include "CRSFforArduino.hpp"
 #include <Adafruit_NeoPixel.h>
@@ -39,17 +39,20 @@ void meltyTaskCB();
 void headingCB();
 void translateCB();
 void writeDshotCB();
+void serialStuffCB();
 
 Scheduler tasks1;
 
 Task meltyTask(0, TASK_FOREVER, &meltyTaskCB, &tasks1);
 Task heading(0, 2, &headingCB, &tasks1);
 Task translate(0, TRANSLATE_STEPS, &translateCB, &tasks1);
-Task writeDshot(200, TASK_FOREVER, &writeDshotCB, &tasks1);  //200us
+Task writeDshot(200, TASK_FOREVER, &writeDshotCB, &tasks1);       //200us
+Task serialStuff(200000, TASK_FOREVER, &serialStuffCB, &tasks1);  //0.2s
 
 Melty_t rizz;
 DriveMode_t driveMode = TANK;
 Radio_t radio;
+BattState_t battState;
 
 void onReceiveRcChannels(serialReceiverLayer::rcChannels_t *rcChannels);
 void onLinkStatisticsUpdate(serialReceiverLayer::link_statistics_t);
@@ -58,7 +61,7 @@ void setup() {
   rp2040.idleOtherCore();
   // Initialise the serial port & wait for the port to open.
   Serial.begin(115200);
-  delay(250);
+  delay(1000);
   Serial.print("cheeseMelt_01, index ");
   Serial.println(versionIndex);
 
@@ -69,6 +72,7 @@ void setup() {
 
   tasks0.enableAll();
   writeDshot.enable();
+  if (RADIO_DEBUG || MAIN_DEBUG || TD_DEBUG) serialStuff.enable();
 
   rp2040.resumeOtherCore();
   rp2040.wdt_begin(1000);
@@ -77,6 +81,7 @@ void setup() {
 
 void setup1() {
   delay(1);
+  Serial.println("Setup1 complete");
 }
 
 void loop() {
@@ -108,10 +113,12 @@ void mainTaskCB() {
     case TANK:
       if (radio.swB != 0) driveMode = SPINUP;
       else {
-        analogWrite(PIN_HEADING, 0);  // heading led off
+        //analogWrite(PIN_HEADING, 0);  // heading led off
+        for (int l = 0; l <= NUMPIXELS; l++) { leds.setPixelColor(l, OFF); }
+        leds.show();
         meltyTask.disable();
         translate.disable();
-        tankDrive(radio.steering, radio.fwdback);
+        tankDrive(radio.steer, radio.fwdback);
       }
 
       break;
@@ -142,9 +149,9 @@ void meltyTaskCB() {
 
   if (rizz.dir == REV) steerVal = -steerVal;  //steering inverted when spinning backwards
 
-  int period = SECOND_US / (rizz.rpm / 60);
-  if (period > SECOND_US) period = SECOND_US;  //maximum period time to avoid divide by zero at low speeds
-  period = period + steerVal;
+  int period = SECOND_US / (rizz.rpm / 60);    // microseconds per revolution, e.g 500usec/rev at 2000rpm
+  if (period > SECOND_US) period = SECOND_US;  //maximum period of 1s to avoid divide by zero at low speeds
+  period = period + steerVal;                  // add steer val to period to swing heading/trans
 
   heading.setInterval(degToMicros(period, HEADING_ANGLE));
   heading.restartDelayed(degToMicros(period, 90 - (HEADING_ANGLE / 2)));
@@ -183,25 +190,30 @@ void headingCB() {
     COLOR = BLUE + GREEN;
   } else COLOR = OFF;
 
-  for (int l = 0; l <= NUMPIXELS; l++) { leds.setPixelColor(l, COLOR); }
+  leds.fill(COLOR);
+  //for (int l = 0; l <= NUMPIXELS; l++) { leds.setPixelColor(l, COLOR); }
   leds.show();
 }
 
 void readRadioCB() {
   crsf->update();
-
-  radio.steer = crsf->rcToUs(crsf->getChannel(1));
-  radio.fwdback = crsf->rcToUs(crsf->getChannel(2));
-  radio.throttle = crsf->rcToUs(crsf->getChannel(3));
-  radio.rudder = crsf->rcToUs(crsf->getChannel(4));
-  radio.ch5 = map(crsf->rcToUs(crsf->getChannel(5)), 1000, 2000, 0, 1);   //A left 2-way
-  radio.swB = map(crsf->rcToUs(crsf->getChannel(6)), 1000, 2000, 0, 2);   //B left 3-way
-  radio.swC = map(crsf->rcToUs(crsf->getChannel(7)), 1000, 2000, 0, 2);   //C right 3-way
-  radio.p1 = crsf->rcToUs(crsf->getChannel(8));                           //right pot
-  radio.swD = map(crsf->rcToUs(crsf->getChannel(9)), 1000, 2000, 0, 1);   //D right 2-way
-  radio.ch10 = map(crsf->rcToUs(crsf->getChannel(6)), 1000, 2000, 0, 1);  //E left momentary
-  radio.ch11 = crsf->rcToUs(crsf->getChannel(11));                        //ch11
-  radio.ch12 = crsf->rcToUs(crsf->getChannel(12));                        //ch12
+  if (radio.failsafe == true) {  // wipe data if failsafe
+    Radio_t emptyRadio;
+    radio = emptyRadio;
+  } else {
+    radio.steer = map(crsf->rcToUs(crsf->getChannel(1)), 1000, 2000, -255, 255);
+    radio.fwdback = map(crsf->rcToUs(crsf->getChannel(2)), 1000, 2000, -255, 255);
+    radio.throttle = crsf->rcToUs(crsf->getChannel(3));
+    radio.rudder = crsf->rcToUs(crsf->getChannel(4));
+    radio.swA = map(crsf->rcToUs(crsf->getChannel(5)), 1000, 2000, 0, 1);   //A left 2-way
+    radio.swB = map(crsf->rcToUs(crsf->getChannel(6)), 1000, 2000, 0, 2);   //B left 3-way
+    radio.swC = map(crsf->rcToUs(crsf->getChannel(7)), 1000, 2000, 0, 2);   //C right 3-way
+    radio.p1 = crsf->rcToUs(crsf->getChannel(8));                           //right pot
+    radio.swD = map(crsf->rcToUs(crsf->getChannel(9)), 1000, 2000, 0, 1);   //D right 2-way
+    radio.ch10 = map(crsf->rcToUs(crsf->getChannel(6)), 1000, 2000, 0, 1);  //E left momentary
+    radio.ch11 = crsf->rcToUs(crsf->getChannel(11));                        //ch11 G1
+    radio.ch12 = crsf->rcToUs(crsf->getChannel(12));                        //ch12 G2
+  }
 
   mainTask.restart();
 }
@@ -211,8 +223,10 @@ void writeDshotCB() {
   uint16_t dshotValueMotor2 = 0;
 
   if (radio.failsafe == false) {
-    dshotValueMotor1 = pwm2dshot(rizz.m1);
-    dshotValueMotor2 = pwm2dshot(rizz.m2);
+    // dshotValueMotor1 = pwm2dshot(rizz.m1);
+    // dshotValueMotor2 = pwm2dshot(rizz.m2);
+    dshotValueMotor1 = pwmToDshot(rizz.m1);
+    dshotValueMotor2 = pwmToDshot(rizz.m2);
   }
 
   esc1->sendThrottle(dshotValueMotor1);
@@ -224,12 +238,13 @@ void readAccelCB() {
   sensors_event_t event;
   lis.getEvent(&event);  //1.5ms
 
-  float y = abs(event.acceleration.y / SENSORS_GRAVITY_STANDARD);  //convert to Gs
-  float x = abs(event.acceleration.x / SENSORS_GRAVITY_STANDARD);  // possibly include accelX/Yoffsets
+  float y = abs((event.acceleration.y - accelOffsetX) / SENSORS_GRAVITY_STANDARD);  //convert to Gs
+  float x = abs((event.acceleration.x - accelOffsetY) / SENSORS_GRAVITY_STANDARD);
 
   rizz.accel = sqrt((y * y) + (x * x));  // diagonal vector
 
-  if (rizz.accel < 2) {
+  //if (rizz.accel < 2) {
+  if (rizz.accel < 0.5) {
     rizz.accel = 0;
     rizz.rpm = 0;
   } else {
@@ -270,9 +285,10 @@ void escSetup() {
   esc1 = new BidirDShotX1(DSHOT1_PIN);  //
   esc2 = new BidirDShotX1(DSHOT2_PIN);  //
     //arm ESCs
-  uint16_t throttles[4] = { 0, 0, 0, 0 };
-  esc0->sendThrottles(throttles);
-  esc1->sendThrottles(throttles);
+  uint16_t throttle = 0;
+  esc1->sendThrottle(throttle);
+  esc2->sendThrottle(throttle);
+  Serial.println("ESCs setup");
   delay(500);
 }
 
@@ -304,24 +320,25 @@ void accelerometerSetup() {
   accelOffsetY = ySum / sampleCount;
   accelOffsetZ = zSum / sampleCount;
 
-  Serial.printf("\nCalibrated acccelerometer offsets %.3f %.3f %.3f \n", accelOffsetX, accelOffsetY, accelOffsetZ);
+  Serial.printf("\nCalibrated acccelerometer offsets %.3f %.3f %.3f \n", accelOffsetX / SENSORS_GRAVITY_STANDARD, accelOffsetY / SENSORS_GRAVITY_STANDARD, accelOffsetZ / SENSORS_GRAVITY_STANDARD);
 }
 
-void ledSetup() {      // (builtin yellow, builtin Neopixel, and indicator dotstar led strip)
-  pixel.begin();  // single pixel on MCU
-  leds.begin();   // Initialize pins for output
-  leds.show();    // LED Strips
-  pixel.show();   // the first show() seems to get skipped? So use this one so the next one works.
+void ledSetup() {  // (builtin yellow, builtin Neopixel, and indicator dotstar led strip)
+  pixel.begin();   // single pixel on MCU
+  leds.begin();    // Initialize pins for output
+  leds.show();     // LED Strips
+  pixel.show();    // the first show() seems to get skipped? So use this one so the next one works.
   Serial.println("LED check");
-  leds.fill(GREEN);                             // all green
+  leds.fill(GREEN);                                // all green
   pixel.setPixelColor(0, pixel.Color(0, 250, 0));  //green
   leds.show();
   pixel.show();
   delay(500);                                    // show off the lights
-  leds.fill(OFF);                           // all off
+  leds.fill(OFF);                                // all off
   pixel.setPixelColor(0, pixel.Color(0, 0, 0));  //off
   leds.show();
   pixel.show();
+  Serial.println("LEDs setup");
 }
 
 void onReceiveRcChannels(serialReceiverLayer::rcChannels_t *rcChannels) {
@@ -361,6 +378,7 @@ void onReceiveRcChannels(serialReceiverLayer::rcChannels_t *rcChannels) {
 }
 
 void onLinkStatisticsUpdate(serialReceiverLayer::link_statistics_t linkStatistics) {
+  rizz.radioHz = SECOND_US / (micros()-radio.rssi_time);
   radio.rssi_time = micros();
   radio.rssi = linkStatistics.rssi;
 
@@ -381,24 +399,49 @@ void onLinkStatisticsUpdate(serialReceiverLayer::link_statistics_t linkStatistic
   }
 }
 
-int pwm2dshot(int pwm_throttle) {  // maps  1500 +/- DEADBAND to 0, (1501,2000) to (0,1000), (1499,1000) to (1000,1999)
-  // DShot wants throttle 0 to 1999
-  // See: https://www.swallenhardware.io/battlebots/2019/4/20/a-developers-guide-to-dshot-escs
-  // library handles special commands via sendraw11bit.
+int pwmToDshot(int pwm) {  // -255,255 range
+  int dshot = 0;
+  pwm = constrain(pwm, -255, 255);
 
-  if ((pwm_throttle <= 1500 + RADIO_DEADZONE) && (pwm_throttle >= 1500 - RADIO_DEADZONE)) {
-    return 0;
+  int minpwm;
+  if (driveMode == TANK) minpwm = 0;
+  else {
+    minpwm = 2;
+    //avoid sending full stop signal
+    if ((pwm > 0) && (pwm < minpwm)) return 1;
+    if ((pwm < 0) && (pwm > -minpwm)) return 1001;
   }
 
-  if (pwm_throttle > 1500 + RADIO_DEADZONE) {  //1500 to 2000
-    pwm_throttle = map(pwm_throttle, 1501, 2000, 0, 1000);
-    return min(pwm_throttle, 999);
+  if (pwm > 0) {
+    dshot = map(pwm, minpwm, 255, 1, 1000);
+    dshot = constrain(dshot, 1, 1000);
+  }
+  if (pwm < 0) {
+    dshot = map(abs(pwm), minpwm, 255, 1001, 2000);
+    dshot = constrain(dshot, 1001, 2000);
   }
 
-  // otherwise, pwm_throttle is 1000 to 1500 (negative direction)
-  pwm_throttle = map(pwm_throttle, 1000, 1499, 1000, 0);
-  return min((pwm_throttle), 999) + 1000;
+  return dshot;
 }
+
+// int pwm2dshot(int pwm_throttle) {  // maps  1500 +/- DEADBAND to 0, (1501,2000) to (0,1000), (1499,1000) to (1000,1999)
+//   // DShot wants throttle 0 to 1999
+//   // See: https://www.swallenhardware.io/battlebots/2019/4/20/a-developers-guide-to-dshot-escs
+//   // library handles special commands via sendraw11bit.
+
+//   if ((pwm_throttle <= 1500 + RADIO_DEADZONE) && (pwm_throttle >= 1500 - RADIO_DEADZONE)) {
+//     return 0;
+//   }
+
+//   if (pwm_throttle > 1500 + RADIO_DEADZONE) {  //1500 to 2000
+//     pwm_throttle = map(pwm_throttle, 1501, 2000, 0, 1000);
+//     return min(pwm_throttle, 999);
+//   }
+
+//   // otherwise, pwm_throttle is 1000 to 1500 (negative direction)
+//   pwm_throttle = map(pwm_throttle, 1000, 1499, 1000, 0);
+//   return min((pwm_throttle), 999) + 1000;
+// }
 
 int degToMicros(int interval, int deg) {
   interval = (interval / 360) * deg;
@@ -421,6 +464,48 @@ void rgbRainbow() {
     hue = (65535 / TRANSLATE_STEPS) * iteration;
   }
   leds.rainbow(hue);
+}
+
+void tankDrive(int s, int t) {
+  s = s / 5;  // dampen response for controllability
+  t = t / 6;
+  rizz.m1 = constrain(t + s, -255, 255);
+  rizz.m2 = -constrain(t - s, -255, 255);
+}
+
+BattState_t getBattState() {
+  int lowBattRst = LOW_BATT_MVOLTS + 400;
+  static bool lowBattEvent;
+
+  if (rizz.battVolts < LOW_BATT_MVOLTS) lowBattEvent = true;
+  if (rizz.battVolts > lowBattRst) lowBattEvent = false;
+
+  if (lowBattEvent) return BATT_LOW;
+  else return BATT_OK;
+}
+
+int readBattVolts() {
+  //int adc = analogRead(PIN_VBATT);
+  int adc = 752;  //dummy val until wired up
+  const int vRef = 3300;
+  const uint16_t fsr = 1023;
+
+  adc = adc * (vRef / fsr);
+
+  adc = adc * (1 + (VBATT_R1 / VBATT_R2));
+  return adc;
+}
+
+void serialStuffCB() {
+  if (RADIO_DEBUG) {
+    Serial.printf("RADIO:  F%d %d s%d st%d fr%d r%d A%d B%d C%d D%d p%d\n", radio.failsafe, radio.pkt_time, radio.rssi, radio.steer, radio.fwdback, radio.rudder, radio.swA, radio.swB, radio.swC, radio.swD, radio.p1);
+  }
+  if (TD_DEBUG) {
+    Serial.printf("TD: %d %d\n", rizz.m1, rizz.m2);
+  }
+  if (MAIN_DEBUG) {
+    Serial.printf("MAIN: G%f R%f w%f hZ%d\n", rizz.accel, rizz.accelRadius, rizz.rpm, rizz.radioHz);
+  }
 }
 
 // bool LEDTimerHandler(struct repeating_timer *t) {
