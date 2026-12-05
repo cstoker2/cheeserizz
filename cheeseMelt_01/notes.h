@@ -1,4 +1,16 @@
 /*
+12-2-26 hardware working
+12/1/2026 re-working using taskScheduler and rssi from crfs lib, base is cheeseRizz16
+https://github.com/JoeEarlam/tunamelt
+https://github.com/arkhipenko/TaskScheduler
+https://codeberg.org/ZZ-Cat/CRSFforArduino
+https://forum.bristolbotbuilders.com/t/weaponised-mathematics-the-anatomy-of-a-meltybrain/758
+
+5-14-2026 changed rps threshold from 7 to 5 for 300rpm min translate speed. Removd one led.
+esc settings: timing 22.5, 125% startpower, NO sinusoidal 1740kv 14poles, no limits 1000,1500,2000, 50 deadband
+settings for reasonable translation:  r 05 or 06 on radio, LED 43 or 44.
+5-13-2026 modded to read x and y accel at 45* and average Removed some accel data checks.
+5-13-2026 updated for waveshare2350 on pcb LEDS: Data=4 Clock=5 esc: R=Blue=2 L=yel=3 elrs rx phrase 1017
 12-11-25 changing logger outputs
 12-8-25 logging hotloop is working, aux6 is regulating pulse strength edit G1 offset in mix , aux7 trigger and throttle down for data dump w/ 17.17 as magic number value
 want to try changing library to have a packet flag for labels vs data to eliminate duplicate transmission of labels.
