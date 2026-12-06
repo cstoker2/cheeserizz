@@ -1,5 +1,5 @@
 //cheeseMelt_01.ino  use raspberry Pi Pico 2 on waveshare 2350 Tiny, Flash size: sketch 3mb, FS 1mb
-#define versionIndex 06  //bump whenever tweaks made 12-04-2026
+#define versionIndex 8  //bump whenever tweaks made 12-05-2026
 #include <PIO_DShot.h>
 #include "CRSFforArduino.hpp"
 #include <Adafruit_NeoPixel.h>
@@ -101,8 +101,7 @@ void loop1() {
 }
 // MAIN
 void mainTaskCB() {  //Main task
-  //float accelTrim = float(radio.p1) / 50;
-  float rudderTrim = float(radio.rtrim) / 100;
+  float rudderTrim = float(-radio.rtrim) / 100;
   rizz.accelRadius = ACCEL_DIST + rudderTrim;
   rizz.battVolts = readBattVolts();
   battState = getBattState();
@@ -120,9 +119,6 @@ void mainTaskCB() {  //Main task
   }
 
   int dutyVal;
-  // if (radio.swB == 0) driveMode = TANK;
-  // if (radio.swB == 1) dutyVal = SPEED_LO;
-  // if (radio.swB == 2) dutyVal = SPEED_HI;
 
   if (radio.throttle <= 0) {
     driveMode = TANK;
@@ -177,7 +173,7 @@ void mainTaskCB() {  //Main task
 }
 
 void meltyTaskCB() {  //Melty task
-  int steerVal = radio.steer * STEER_RATE;
+  int steerVal = radio.steer * -1 * STEER_RATE; // reverse direction per testing
 
   if (rizz.dir == REV) steerVal = -steerVal;  //steering inverted when spinning backwards
 

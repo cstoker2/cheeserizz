@@ -5,17 +5,16 @@
 #define RADIO_DEADZONE 8  // formerly called DEADBAND
 #define SPEED_LO 100      //out of 255 = 40%
 #define SPEED_HI 140      //out of 255 = 55%
-#define STEER_RATE 10     //5 too slow
+#define STEER_RATE 30     //10 too slow
 #define ACCEL_DIST 33.5
 #define HEADING_ANGLE 45
 #define LED_BRIGHTNESS 255
-//#define BATT_SENSE_PIN 26  // voltage divider resistors: (45000 + 4600) / 4600 = ratio
-#define PIN_VBATT 27
+#define PIN_VBATT 27  // voltage divider resistors: (45000 + 4600) / 4600 = ratio
 #define VBATT_R1 45000
 #define VBATT_R2 4600
 #define LOW_BATT_MVOLTS 9000
 
-#define M1L_DIR -1  //reverse individual motor directions
+#define M1L_DIR -1  //reverse individual motor directions here
 #define M2R_DIR 1
 
 #define TRANSLATE_STEPS 32

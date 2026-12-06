@@ -1,4 +1,6 @@
 /*
+12-5-26 heading still too slow, and slight offset adj needed. Also reversed direstion of steer. 
+12-4-26 tested - heading moved too slowed, bumped to 10. Had failure to format after adding parameter to log struct, need to update led colors.
 12-2-26 hardware working
 12/1/2026 re-working using taskScheduler and rssi from crfs lib, base is cheeseRizz16
 https://github.com/JoeEarlam/tunamelt
