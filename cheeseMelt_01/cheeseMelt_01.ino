@@ -1,5 +1,5 @@
 //cheeseMelt_01.ino  use raspberry Pi Pico 2 on waveshare 2350 Tiny, Flash size: sketch 3mb, FS 1mb
-#define versionIndex 9  //bump whenever tweaks made 12-05-2026
+#define versionIndex 10  //bump whenever tweaks made 12-06-2026
 #include <PIO_DShot.h>
 #include "CRSFforArduino.hpp"
 #include <Adafruit_NeoPixel.h>
@@ -9,7 +9,7 @@
 #include <Adafruit_DotStar.h>
 #include "header.h"
 #include <TaskScheduler.h>
-#include "SampleLog.h"
+#include "CheeseLog.h"
 #include <Battery.h>
 
 Adafruit_NeoPixel pixel(1, NEOPIXEL_BUILTIN, NEO_RGB + NEO_KHZ800);

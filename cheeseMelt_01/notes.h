@@ -1,7 +1,10 @@
 /*
-12-5-26 heading still too slow, and slight offset adj needed. Also reversed direstion of steer. 
+12-6-26 rpm float precision logging changed, graphs made. Renamed Log library.  Accel is noisy - maybe kalman or averaging to smooth?
+todo for PCB: add 47k / 4.7k divider for battery sense, rotate board orientation 90* for easier usb access, fix elrs footprint, move buffers from under MCU for flatter package, dedicates accel solder points.
+12-5-26 heading still too slow changed to 30, and slight offset adj noticed. Also reversed direstion of steer & radius trim. LEDS tweaked:
+top led 2 is battery charge, 5 states, led3 is failsafe 2-state, remaining leds are rainbow/heading.
 12-4-26 tested - heading moved too slowed, bumped to 10. Had failure to format after adding parameter to log struct, need to update led colors.
-12-2-26 hardware working
+12-2-26 hardware working, adding LittleFS logging functions
 12/1/2026 re-working using taskScheduler and rssi from crfs lib, base is cheesebot16
 https://github.com/JoeEarlam/tunamelt
 https://github.com/arkhipenko/TaskScheduler

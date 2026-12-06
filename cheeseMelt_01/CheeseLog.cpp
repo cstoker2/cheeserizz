@@ -1,21 +1,20 @@
-// SampleLog.cpp - see SampleLog.h
-#include "SampleLog.h"
+// CheeseLog.cpp
+#include "CheeseLog.h"
 #include <LittleFS.h>
 
 static const char* LOG_DIR       = "/logs";
-static const char* FORMAT_MARKER = "/formatted.txt";
+static const char* FORMAT_MARKER = "/formatted.txt";  // must be found on flask partition to indicate format state
 
-static Log_t logBuf[LOG_CAPACITY];
+static Log_t logBuf[LOG_CAPACITY];  //120 fit in 1mb partition
 static uint16_t logCnt = 0;
 static uint32_t nextFileNum = 1;
 
-// ---------------------------------------------------------------- helpers
 
 static void makePath(char* out, size_t len, uint32_t num) {
   snprintf(out, len, "%s/log_%05lu.bin", LOG_DIR, (unsigned long)num);
 }
 
-// Find lowest / highest file number and number of log files in /logs.
+// Find lowest & highest file numbers and current number in /logs.
 static void scanLogs(uint32_t& minNum, uint32_t& maxNum, uint32_t& count) {
   minNum = UINT32_MAX;
   maxNum = 0;
@@ -32,7 +31,7 @@ static void scanLogs(uint32_t& minNum, uint32_t& maxNum, uint32_t& count) {
   if (count == 0) minNum = 0;
 }
 
-// Delete oldest logs until there is room for one more file.
+// Delete oldest logs untill less than log_max_files number
 static void deleteOldestIfFull() {
   uint32_t mn, mx, cnt;
   scanLogs(mn, mx, cnt);
@@ -51,7 +50,7 @@ static void initDirAndCounter() {
   nextFileNum = (cnt > 0) ? mx + 1 : 1;
 }
 
-// Format, remount and write the marker file. Returns true on success.
+// format mount and write format_marker file
 static bool formatAndMark() {
   LittleFS.end();
   if (!LittleFS.format() || !LittleFS.begin()) return false;
@@ -62,10 +61,9 @@ static bool formatAndMark() {
   return true;
 }
 
-// ---------------------------------------------------------------- logging
-
+//logging
 bool logBegin() {
-  // Format automatically (no prompt) if the FS won't mount or the marker is missing.
+  // format if the FS won't mount or the marker not found
   if (!LittleFS.begin() || !LittleFS.exists(FORMAT_MARKER)) {
     if (!formatAndMark()) return false;
   }
@@ -88,17 +86,17 @@ bool logFlushToFile() {
   char path[32];
   makePath(path, sizeof(path), nextFileNum++);
   File f = LittleFS.open(path, "w");
-  if (!f) return false;  // buffer kept so the caller can retry
+  if (!f) return false;  // buffer kept 
   size_t bytes = logCnt * sizeof(Log_t);
   bool ok = f.write((const uint8_t*)logBuf, bytes) == bytes;
-  f.close();             // partial file is kept on a short write
+  f.close();             // partial file is not deleted
   logCnt = 0;
   return ok;
 }
 
-// ---------------------------------------------------------------- menu
+// menu
 
-// Blocking line read. Empty lines are ignored.
+// caution, blocking.  empty lines are ignored
 static void readLine(char* buf, size_t len) {
   size_t i = 0;
   for (;;) {
@@ -195,7 +193,7 @@ void logMenuRun() {
 }
 
 void logMenu(uint32_t timeoutMs) {
-  // Wait for a keypress; print the prompt once the USB serial port is open.
+  // wait for any keypress; print prompt once the  serial port open
   uint32_t start = millis();
   bool prompted = false;
   bool pressed = false;
