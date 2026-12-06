@@ -1,5 +1,5 @@
 //cheeseMelt_01.ino  use raspberry Pi Pico 2 on waveshare 2350 Tiny, Flash size: sketch 3mb, FS 1mb
-#define versionIndex 8  //bump whenever tweaks made 12-05-2026
+#define versionIndex 9  //bump whenever tweaks made 12-05-2026
 #include <PIO_DShot.h>
 #include "CRSFforArduino.hpp"
 #include <Adafruit_NeoPixel.h>
@@ -12,15 +12,14 @@
 #include "SampleLog.h"
 #include <Battery.h>
 
-Adafruit_NeoPixel pixel(1, NEOPIXEL_BUILTIN, NEO_GRB + NEO_KHZ800);
-Adafruit_DotStar leds(NUMPIXELS, DATAPIN, CLOCKPIN, DOTSTAR_BRG);
+Adafruit_NeoPixel pixel(1, NEOPIXEL_BUILTIN, NEO_RGB + NEO_KHZ800);
+Adafruit_DotStar leds(NUMPIXELS, DATAPIN, CLOCKPIN, DOTSTAR_BGR);
 
 Adafruit_H3LIS331 lis = Adafruit_H3LIS331();
 CRSFforArduino *crsf = nullptr;
 BidirDShotX1 *esc1;
 BidirDShotX1 *esc2;
-//pinMode(BATT_SENSE_PIN, INPUT);
-Battery battery(9600, 12600, PIN_VBATT, 12);  //3s lipo on 12bit adc
+Battery battery(9000, 11100, PIN_VBATT, 12);  //3s lipo on 12bit adc
 
 //core0
 void readRadioCB();
@@ -50,6 +49,7 @@ Task translate(0, TRANSLATE_STEPS, &translateCB, &tasks1);
 Task writeDshot(200, TASK_FOREVER, &writeDshotCB, &tasks1);       //200us
 Task serialStuff(200000, TASK_FOREVER, &serialStuffCB, &tasks1);  //0.2s
 
+bool DEBUGS = (RADIO_DEBUG || MAIN_DEBUG || TD_DEBUG);
 Melty_t bot;
 DriveMode_t driveMode = TANK;
 Radio_t radio;
@@ -74,7 +74,7 @@ void setup() {
   tasks0.enableAll();
   writeDshot.enable();
 
-  if (RADIO_DEBUG || MAIN_DEBUG || TD_DEBUG) serialStuff.enable();
+  if (DEBUGS) serialStuff.enable();
 
   if (!logBegin()) {
     Serial.println("LittleFS mount failed!");
@@ -103,7 +103,8 @@ void loop1() {
 void mainTaskCB() {                              //Main task
   float rudderTrim = float(-radio.rtrim) / 100;  // changed sign to match behavior
   bot.accelRadius = ACCEL_DIST + rudderTrim;
-  bot.battVolts = readBattVolts();
+
+  bot.battVolts = battery.voltage();
   battState = getBattState();
 
   if (radio.swA > 0) bot.dir = REV;
@@ -161,8 +162,12 @@ void mainTaskCB() {                              //Main task
     case TRANSFER:
       radio.failsafe = true;
       if (serialStuff.isEnabled()) serialStuff.disable();
-      logMenu(5000);
-      if (RADIO_DEBUG || MAIN_DEBUG || TD_DEBUG) serialStuff.enable();
+      pixel.setPixelColor(0, WHITE);
+      pixel.show();
+      logMenu(2000);
+      if (DEBUGS) serialStuff.enable();
+      pixel.setPixelColor(0, GREEN);
+      pixel.show();
 
       break;
     default:
@@ -224,11 +229,10 @@ void translateCB() {
 void headingCB() {  //Heading led task
   uint32_t COLOR;
   if (heading.isFirstIteration()) {
-    COLOR = BLUE + GREEN;
+    COLOR = WHITE;
   } else COLOR = OFF;
 
-  leds.fill(COLOR);
-  //for (int l = 0; l <= NUMPIXELS; l++) { leds.setPixelColor(l, COLOR); }
+  leds.fill(COLOR, 4, 6);
   leds.show();
 }
 
@@ -286,12 +290,35 @@ void readAccelCB() {
   }
 }
 
-void ledCB() {
-  leds.fill(GREEN, 7, 2);
-  if (battState == BATT_LOW) leds.fill(ORANGE, 7, 2);      //red if low bat
-  else if (radio.failsafe == true) leds.fill(BLUE, 0, 8);  //blue if lost connection
-  else rgbRainbow();
+void ledCB() {  //0,1 are bottom leds 2,3, status, 4-9 top leds.
+  switch (battState) {
+    case BATT_USB:
+      leds.setPixelColor(2, BLUE);
+      break;
+    case BATT_25:
+      leds.setPixelColor(2, RED);
+      break;
+    case BATT_50:
+      leds.setPixelColor(2, ORANGE);
+      break;
+    case BATT_75:
+      leds.setPixelColor(2, YELLOW);
+      break;
+    case BATT_100:
+      leds.setPixelColor(2, GREEN);
+      break;
+    default:
+      break;
+  }
 
+  leds.setPixelColor(3, (radio.failsafe ? RED : BLUE));  //blue for radio, red on failsafe
+
+  if (driveMode == TRANSFER) {
+    leds.setPixelColor(2, WHITE);
+    leds.setPixelColor(3, WHITE);
+  }
+
+  rgbRainbow();
   leds.show();
 }
 
@@ -358,80 +385,31 @@ void accelerometerSetup() {
   Serial.printf("\nCalibrated acccelerometer offsets %.3f %.3f %.3f \n", accelOffsetX / SENSORS_GRAVITY_STANDARD, accelOffsetY / SENSORS_GRAVITY_STANDARD, accelOffsetZ / SENSORS_GRAVITY_STANDARD);
 }
 
-void ledSetup() {  // (builtin yellow, builtin Neopixel, and indicator dotstar led strip)
+void ledSetup() {  // builtin yellow, builtin NeoPixel, and indicator DotStar strip
   pixel.begin();   // single pixel on MCU
-  leds.begin();    // Initialize pins for output
-  leds.show();     // LED Strips
-  pixel.show();    // the first show() seems to get skipped? So use this one so the next one works.
+  leds.begin();    // LED strip
+
   Serial.println("LED check");
-  leds.fill(GREEN);                                // all green
-  pixel.setPixelColor(0, pixel.Color(0, 0, 250));  //blue
-  leds.show();
-  pixel.show();
-  delay(500);                                      // show off the lights
-  leds.fill(OFF);                                  // all off
-  pixel.setPixelColor(0, pixel.Color(250, 0, 0));  //green stays on
-  leds.show();
-  pixel.show();
+  const uint32_t colors[] = { RED, GREEN, BLUE, YELLOW, ORANGE, WHITE, OFF };
+  for (uint32_t c : colors) {
+    leds.fill(c);
+    pixel.setPixelColor(0, c == OFF ? GREEN : c);  // pixel stays green at the end
+    leds.show();
+    pixel.show();
+    if (c != OFF) delay(200);  // show off the lights
+  }
   Serial.println("LEDs setup");
 }
 
 void onReceiveRcChannels(serialReceiverLayer::rcChannels_t *rcChannels) {
   radio.pkt_time = micros();
   radio.failsafe = rcChannels->failsafe;
-
-  if (CRSF_DEBUG) {
-    /* Print RC channels every 100 ms. */
-    unsigned long thisTime = millis();
-    static unsigned long lastTime = millis();
-
-    /* Compensate for millis() overflow. */
-    if (thisTime < lastTime) {
-      lastTime = thisTime;
-    }
-
-    if (thisTime - lastTime >= 100) {
-      lastTime = thisTime;
-
-      Serial.print("RC Channels <");
-      Serial.print("FS: ");
-      Serial.print(rcChannels->failsafe);
-      Serial.print(" ");
-      // for (int i = 1; i <= rcChannelCount; i++) {
-      for (int i = 1; i <= 8; i++) {  // only using 1st 8
-        Serial.print(rcChannelNames[i - 1]);
-        Serial.print(": ");
-        Serial.print(crsf->rcToUs(crsf->getChannel(i)));
-
-        if (i < rcChannelCount) {
-          Serial.print(", ");
-        }
-      }
-      Serial.println(">");
-    }
-  }
 }
 
 void onLinkStatisticsUpdate(serialReceiverLayer::link_statistics_t linkStatistics) {
   bot.radioHz = SECOND_US / (micros() - radio.rssi_time);
   radio.rssi_time = micros();
   radio.rssi = linkStatistics.rssi;
-
-  if (CRSF_DEBUG) {
-    static unsigned long lastPrint = 0;
-    if (millis() - lastPrint >= 200) {
-      lastPrint = millis();
-      Serial.print("Link Statistics: ");
-      Serial.print("RSSI: ");
-      Serial.print(linkStatistics.rssi);
-      Serial.print(", Link Quality: ");
-      Serial.print(linkStatistics.lqi);
-      Serial.print(", Signal-to-Noise Ratio: ");
-      Serial.print(linkStatistics.snr);
-      Serial.print(", Transmitter Power: ");
-      Serial.println(linkStatistics.tx_power);
-    }
-  }
 }
 
 int pwmToDshot(int pwm) {  // -255,255 range
@@ -464,6 +442,21 @@ int degToMicros(int interval, int deg) {
   return interval;
 }
 
+void rainbowSegment(Adafruit_DotStar &strip, uint16_t start, uint16_t count,
+                    uint16_t firstHue = 0, int8_t reps = 1,
+                    uint8_t saturation = 255, uint8_t brightness = 255) {
+  uint16_t numPixels = strip.numPixels();
+  if (count == 0 || start >= numPixels) return;
+  if ((uint32_t)start + count > numPixels) {
+    count = numPixels - start;
+  }
+
+  for (uint16_t i = 0; i < count; i++) {
+    uint16_t hue = firstHue + (uint16_t)(((int32_t)i * 65536L / count) * reps);
+    strip.setPixelColor(start + i, strip.ColorHSV(hue, saturation, brightness));
+  }
+}
+
 void rgbRainbow() {
   static uint16_t hue;
 
@@ -479,7 +472,9 @@ void rgbRainbow() {
     if (iteration >= TRANSLATE_STEPS) iteration = 0;
     hue = (65535 / TRANSLATE_STEPS) * iteration;
   }
-  leds.rainbow(hue);
+
+  rainbowSegment(leds, 4, 6, hue);  //4,5,6,7,8,9
+  rainbowSegment(leds, 0, 2, hue);  //0,1
 }
 
 void tankDrive(int s, int t) {
@@ -492,27 +487,13 @@ void tankDrive(int s, int t) {
 }
 
 BattState_t getBattState() {
-  int lowBattRst = LOW_BATT_MVOLTS + 400;
-  static bool lowBattEvent;
+  int level = battery.level();
 
-  if (bot.battVolts < LOW_BATT_MVOLTS) lowBattEvent = true;
-  if (bot.battVolts > lowBattRst) lowBattEvent = false;
-
-  if (lowBattEvent) return BATT_LOW;
-  else return BATT_OK;
-}
-
-int readBattVolts() {
-  // int adc = analogRead(PIN_VBATT);
-
-  // const int vRef = 3600;  // tweaked to empirical measure
-  // const int fsr = 4095;
-
-  // adc = adc * vRef / fsr;  //3.22  3.71
-
-  // adc = adc * (1 + (VBATT_R1 / VBATT_R2));  // 10.78
-  int adc = battery.voltage();
-  return adc;
+  if (level == 0) return BATT_USB;
+  if (level <= 25) return BATT_25;
+  if (level <= 50) return BATT_50;
+  if (level <= 75) return BATT_75;
+  return BATT_100;
 }
 
 void serialStuffCB() {

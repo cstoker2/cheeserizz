@@ -12,7 +12,6 @@
 #define PIN_VBATT 27  // voltage divider resistors: (45000 + 4600) / 4600 = ratio
 #define VBATT_R1 45000
 #define VBATT_R2 4600
-#define LOW_BATT_MVOLTS 9000
 
 #define M1L_DIR -1  //reverse individual motor directions here
 #define M2R_DIR 1
@@ -21,7 +20,6 @@
 #define SECOND_US 1000000
 
 //DEBUGGING
-#define CRSF_DEBUG 0   // show all crf channels and link stat on serialusb
 #define TD_DEBUG 1     // tankdrive debug output toggle
 #define RADIO_DEBUG 1  // radio debug output toggle
 #define MAIN_DEBUG 1   // main task debug output toggle
@@ -58,6 +56,15 @@
 #define WHITE 0xFFFFFF
 #define OFF 0x000000
 #define ORANGE 0x5AFF00
+#define YELLOW 0xFFFF00
+
+//CRSF 
+int rcChannelCount = crsfProtocol::RC_CHANNEL_COUNT;
+
+//initial acceleration offsets
+float accelOffsetX;
+float accelOffsetY;
+float accelOffsetZ;
 
 struct Radio_t {           //pocket
   int16_t steer = 0;       //ch1
@@ -107,47 +114,9 @@ enum DriveMode_t {
 };
 
 enum BattState_t {
-  BATT_OK,
-  BATT_LOW,
+  BATT_USB,
+  BATT_25,
+  BATT_50,
+  BATT_75,
+  BATT_100
 };
-
-// struct Log_t {
-//   uint32_t timestamp;
-//   float accel;
-//   int rssi;
-//   int m1;
-//   int m2;
-// };
-
-//CRSF Channel Names:
-int rcChannelCount = crsfProtocol::RC_CHANNEL_COUNT;
-const char *rcChannelNames[] = {
-  "A",      //1
-  "E",      //2
-  "T",      //3
-  "R",      //4
-  "--",     //5
-  "sB",     //6
-  "sC",     //7
-  "p1",     //8
-  "sE",     //9
-  "Aux6",   //10
-  "Aux7",   //11
-  "Aux8",   //12
-  "Aux9",   //13
-  "Aux10",  //14
-  "Aux11",  //15
-  "Aux12"   //16
-};
-
-//initial acceleration offsets
-float accelOffsetX;
-float accelOffsetY;
-float accelOffsetZ;
-float estimated_accel;  // for kalman filter
-
-// Variables to store inputs
-volatile float kalmanQ = 0.01;     // rateparam for kalman
-volatile float kalmanInput = 0.0;  // input placeholder
-
-//#endif
