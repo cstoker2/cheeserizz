@@ -50,7 +50,7 @@ Task translate(0, TRANSLATE_STEPS, &translateCB, &tasks1);
 Task writeDshot(200, TASK_FOREVER, &writeDshotCB, &tasks1);       //200us
 Task serialStuff(200000, TASK_FOREVER, &serialStuffCB, &tasks1);  //0.2s
 
-Melty_t rizz;
+Melty_t bot;
 DriveMode_t driveMode = TANK;
 Radio_t radio;
 BattState_t battState;
@@ -62,7 +62,7 @@ void setup() {
   rp2040.idleOtherCore();
   Serial.begin(115200);
   delay(1000);
-  Serial.print("cheeseMelt_01, index ");
+  Serial.print("cheeseMelt_01p");
   Serial.println(versionIndex);
 
   radioSetup();
@@ -100,17 +100,17 @@ void loop1() {
   tasks1.execute();
 }
 // MAIN
-void mainTaskCB() {  //Main task
-  float rudderTrim = float(-radio.rtrim) / 100;
-  rizz.accelRadius = ACCEL_DIST + rudderTrim;
-  rizz.battVolts = readBattVolts();
+void mainTaskCB() {                              //Main task
+  float rudderTrim = float(-radio.rtrim) / 100;  // changed sign to match behavior
+  bot.accelRadius = ACCEL_DIST + rudderTrim;
+  bot.battVolts = readBattVolts();
   battState = getBattState();
 
-  if (radio.swA > 0) rizz.dir = REV;
-  else rizz.dir = FWD;
+  if (radio.swA > 0) bot.dir = REV;
+  else bot.dir = FWD;
 
-  if (radio.swD > 0) rizz.invert = REV;
-  else rizz.invert = FWD;
+  if (radio.swD > 0) bot.invert = REV;
+  else bot.invert = FWD;
 
   if (logIsFull()) {
     bool ok = logFlushToFile();
@@ -118,18 +118,17 @@ void mainTaskCB() {  //Main task
                   ok ? "OK." : "FAILED.");
   }
 
-  int dutyVal;
-
   if (radio.throttle <= 0) {
     driveMode = TANK;
-    if (radio.swB == 1 && radio.swC == 1) driveMode = TRANSFER;
+    if (radio.swB == 1 && radio.swC == 1 && radio.swE == 1) driveMode = TRANSFER;  // only goes to transfer menu when all 3 switches set and no throttle
   }
 
+  int dutyVal;
   if (radio.throttle > 0) dutyVal = radio.throttle;
 
-  if (rizz.dir == REV) dutyVal = -dutyVal;
+  if (bot.dir == REV) dutyVal = -dutyVal;
 
-  rizz.spinDuty = dutyVal;
+  bot.spinDuty = dutyVal;
 
   switch (driveMode) {
     case TANK:
@@ -143,12 +142,12 @@ void mainTaskCB() {  //Main task
 
       break;
     case SPINUP:
-      if (rizz.rpm > 60) {
+      if (bot.rpm > 60) {
         driveMode = MELTY;
         led.disable();
       } else {
-        rizz.m1 = rizz.spinDuty;
-        rizz.m2 = rizz.spinDuty;
+        bot.m1 = bot.spinDuty;
+        bot.m2 = bot.spinDuty;
       }
 
       break;
@@ -172,12 +171,12 @@ void mainTaskCB() {  //Main task
   }
 }
 
-void meltyTaskCB() {  //Melty task
-  int steerVal = radio.steer * -1 * STEER_RATE; // reverse direction per testing
+void meltyTaskCB() {                             //Melty task
+  int steerVal = radio.steer * -1 * STEER_RATE;  // reverse direction per testing
 
-  if (rizz.dir == REV) steerVal = -steerVal;  //steering inverted when spinning backwards
+  if (bot.dir == REV) steerVal = -steerVal;  //steering inverted when spinning backwards
 
-  int period = SECOND_US / (rizz.rpm / 60);    // microseconds per revolution, e.g 500usec/rev at 2000rpm
+  int period = SECOND_US / (bot.rpm / 60);     // microseconds per revolution, e.g 500usec/rev at 2000rpm
   if (period > SECOND_US) period = SECOND_US;  //maximum period of 1s to avoid divide by zero at low speeds
   period = period + steerVal;                  // add steer val to period to swing heading/trans
 
@@ -191,34 +190,34 @@ void meltyTaskCB() {  //Melty task
 void translateCB() {
   int m1, m2;
 
-  if (radio.swE || rizz.logging) {
+  if (radio.swE || bot.logging) {
     Log_t log;
-    log.accel = rizz.accel;
-    log.rpm = rizz.rpm;
-    log.timestamp = radio.rssi_time;
+    log.timestamp = micros();
+    log.accel = bot.accel;
+    log.rpm = bot.rpm;
     log.rssi = radio.rssi;
-    log.m1 = rizz.m1;
-    log.m2 = rizz.m2;
-    rizz.logging = logAppend(log);  // will return false after 320 samples
+    log.m1 = bot.m1;
+    log.m2 = bot.m2;
+    bot.logging = logAppend(log);  // will return false after 320 samples
   }
 
   int i = translate.getRunCounter() - 1;
   float angle = ((2 * PI) / TRANSLATE_STEPS) * i;
 
-  int dutyDelta = 255 - abs(rizz.spinDuty);
+  int dutyDelta = 255 - abs(bot.spinDuty);
   float magnitude = float(radio.fwdback) / 255;
   float cosineval = cos(angle) * dutyDelta * magnitude;
 
-  m1 = abs(rizz.spinDuty) + cosineval;
-  m2 = abs(rizz.spinDuty) - cosineval;
+  m1 = abs(bot.spinDuty) + cosineval;
+  m2 = abs(bot.spinDuty) - cosineval;
 
   //invert values and send to opposite motors in reverse to preserve translation direction in reverse
-  if (rizz.dir == REV) {
-    rizz.m1 = -constrain(m2, 1, 255);
-    rizz.m2 = -constrain(m1, 1, 255);
+  if (bot.dir == REV) {
+    bot.m1 = -constrain(m2, 1, 255);
+    bot.m2 = -constrain(m1, 1, 255);
   } else {
-    rizz.m1 = constrain(m1, 1, 255);
-    rizz.m2 = constrain(m2, 1, 255);
+    bot.m1 = constrain(m1, 1, 255);
+    bot.m2 = constrain(m2, 1, 255);
   }
 }
 
@@ -261,8 +260,8 @@ void writeDshotCB() {
   uint16_t dshotValueMotor2 = 0;
 
   if (radio.failsafe == false) {
-    dshotValueMotor1 = pwmToDshot((rizz.m1 * M1L_DIR));
-    dshotValueMotor2 = pwmToDshot((rizz.m2 * M2R_DIR));
+    dshotValueMotor1 = pwmToDshot((bot.m1 * M1L_DIR));
+    dshotValueMotor2 = pwmToDshot((bot.m2 * M2R_DIR));
   }
 
   esc1->sendThrottle(dshotValueMotor1);
@@ -277,19 +276,19 @@ void readAccelCB() {
   float y = abs((event.acceleration.y - accelOffsetX) / SENSORS_GRAVITY_STANDARD);  //convert to Gs
   float x = abs((event.acceleration.x - accelOffsetY) / SENSORS_GRAVITY_STANDARD);
 
-  rizz.accel = sqrt((y * y) + (x * x));  // diagonal vector
+  bot.accel = sqrt((y * y) + (x * x));  // diagonal vector
 
-  if (rizz.accel < 2) {
-    rizz.accel = 0;
-    rizz.rpm = 0;
+  if (bot.accel < 2) {
+    bot.accel = 0;
+    bot.rpm = 0;
   } else {
-    rizz.rpm = sqrt(rizz.accel / (rizz.accelRadius * 1.118e-6));
+    bot.rpm = sqrt(bot.accel / (bot.accelRadius * 1.118e-6));
   }
 }
 
 void ledCB() {
   leds.fill(GREEN, 7, 2);
-  if (battState == BATT_LOW) leds.fill(ORANGE, 7, 2);     //red if low bat
+  if (battState == BATT_LOW) leds.fill(ORANGE, 7, 2);      //red if low bat
   else if (radio.failsafe == true) leds.fill(BLUE, 0, 8);  //blue if lost connection
   else rgbRainbow();
 
@@ -369,8 +368,8 @@ void ledSetup() {  // (builtin yellow, builtin Neopixel, and indicator dotstar l
   pixel.setPixelColor(0, pixel.Color(0, 0, 250));  //blue
   leds.show();
   pixel.show();
-  delay(500);                                    // show off the lights
-  leds.fill(OFF);                                // all off
+  delay(500);                                      // show off the lights
+  leds.fill(OFF);                                  // all off
   pixel.setPixelColor(0, pixel.Color(250, 0, 0));  //green stays on
   leds.show();
   pixel.show();
@@ -414,7 +413,7 @@ void onReceiveRcChannels(serialReceiverLayer::rcChannels_t *rcChannels) {
 }
 
 void onLinkStatisticsUpdate(serialReceiverLayer::link_statistics_t linkStatistics) {
-  rizz.radioHz = SECOND_US / (micros() - radio.rssi_time);
+  bot.radioHz = SECOND_US / (micros() - radio.rssi_time);
   radio.rssi_time = micros();
   radio.rssi = linkStatistics.rssi;
 
@@ -486,18 +485,18 @@ void rgbRainbow() {
 void tankDrive(int s, int t) {
   s = s / 5;  // dampen response for controllability
   t = t / 6;
-  if (rizz.invert == REV) t = -t;
+  if (bot.invert == REV) t = -t;
 
-  rizz.m1 = constrain(t - s, -255, 255);
-  rizz.m2 = -constrain(t + s, -255, 255);
+  bot.m1 = constrain(t - s, -255, 255);
+  bot.m2 = -constrain(t + s, -255, 255);
 }
 
 BattState_t getBattState() {
   int lowBattRst = LOW_BATT_MVOLTS + 400;
   static bool lowBattEvent;
 
-  if (rizz.battVolts < LOW_BATT_MVOLTS) lowBattEvent = true;
-  if (rizz.battVolts > lowBattRst) lowBattEvent = false;
+  if (bot.battVolts < LOW_BATT_MVOLTS) lowBattEvent = true;
+  if (bot.battVolts > lowBattRst) lowBattEvent = false;
 
   if (lowBattEvent) return BATT_LOW;
   else return BATT_OK;
@@ -521,9 +520,9 @@ void serialStuffCB() {
     Serial.printf("RADIO:  FS%d %d ss%d st%d fr%d r%d A%d B%d C%d D%d E%d p%d\n", radio.failsafe, radio.pkt_time, radio.rssi, radio.steer, radio.fwdback, radio.rtrim, radio.swA, radio.swB, radio.swC, radio.swD, radio.swE, radio.p1);
   }
   if (TD_DEBUG) {
-    Serial.printf("TD: %d %d sd%d loging:%d\n", rizz.m1, rizz.m2, rizz.spinDuty, rizz.logging);
+    Serial.printf("TD: %d %d sd%d loging:%d\n", bot.m1, bot.m2, bot.spinDuty, bot.logging);
   }
   if (MAIN_DEBUG) {
-    Serial.printf("MAIN: G%3.1f R%2.2f Dir%d In%d w%4.1f hZ%d v%d\n", rizz.accel, rizz.accelRadius, rizz.dir, rizz.invert, rizz.rpm, rizz.radioHz, rizz.battVolts);
+    Serial.printf("MAIN: G%3.1f R%2.2f Dir%d In%d w%4.1f hZ%d v%d %%%d\n", bot.accel, bot.accelRadius, bot.dir, bot.invert, bot.rpm, bot.radioHz, bot.battVolts, battery.level());
   }
 }

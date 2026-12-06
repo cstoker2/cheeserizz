@@ -34,7 +34,7 @@ void setup() {
   Serial.begin(115200);
   Serial2.begin(115200);  // D12 is TX pin on back
   delay(2000);
-  Serial.println("cheeseRizz_rp2350_04");
+  Serial.println("cheesebot_rp2350_04");
   //telemVal[0] = 15.3;  // bump version number display
 
   // Initialise CRSF for Arduino.

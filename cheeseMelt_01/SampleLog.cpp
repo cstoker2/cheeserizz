@@ -153,7 +153,7 @@ static void sendCsv(uint32_t num) {
   Serial.println("usec,accel,rpm,rssi,m1,m2");
   Log_t r;
   while (f.read((uint8_t*)&r, sizeof(r)) == sizeof(r)) {
-    Serial.printf("%lu,%.1f,%0f,%d,%d,%d\n", (unsigned long)r.timestamp, r.accel, r.rpm,
+    Serial.printf("%lu,%.1f,%.0f,%d,%d,%d\n", (unsigned long)r.timestamp, r.accel, r.rpm,
                   r.rssi, r.m1, r.m2);
   }
   f.close();
