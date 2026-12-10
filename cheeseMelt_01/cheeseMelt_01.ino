@@ -30,8 +30,8 @@ void ledCB();
 Scheduler tasks0;
 
 Task readRadio(0, TASK_FOREVER, &readRadioCB, &tasks0);
-Task readAccel(10000, TASK_FOREVER, &readAccelCB, &tasks0);  //100ms
-Task mainTask(0, TASK_ONCE, &mainTaskCB, &tasks0);
+Task readAccel(10000, TASK_FOREVER, &readAccelCB, &tasks0);  //100hz
+Task mainTask(0, TASK_ONCE, &mainTaskCB, &tasks0);           // enabled from from radio
 Task led(1000, TASK_FOREVER, &ledCB, &tasks0);
 
 //core1
@@ -43,9 +43,9 @@ void serialStuffCB();
 
 Scheduler tasks1;
 
-Task meltyTask(0, TASK_FOREVER, &meltyTaskCB, &tasks1);
-Task heading(0, 2, &headingCB, &tasks1);
-Task translate(0, TRANSLATE_STEPS, &translateCB, &tasks1);
+Task meltyTask(0, TASK_FOREVER, &meltyTaskCB, &tasks1);           // restarted from from main 1x per period
+Task heading(0, 2, &headingCB, &tasks1);                          // enabled from from melty 
+Task translate(0, TRANSLATE_STEPS, &translateCB, &tasks1);        // restarted from melty 32x per period
 Task writeDshot(200, TASK_FOREVER, &writeDshotCB, &tasks1);       //200us
 Task serialStuff(200000, TASK_FOREVER, &serialStuffCB, &tasks1);  //0.2s
 
