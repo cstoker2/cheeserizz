@@ -15,8 +15,8 @@ struct Log_t {
 
 static_assert(sizeof(Log_t) == 24, "Log_t expected to be 24 bytes");
 
-constexpr uint16_t LOG_CAPACITY  = 320;  // samples per file
-constexpr uint16_t LOG_MAX_FILES = 100;  // file number limit (1 MB FS fits ~120)
+constexpr uint16_t LOG_CAPACITY  = 640;  // samples per file
+constexpr uint16_t LOG_MAX_FILES = 50;  // file number limit (1 MB FS fits ~60)
 
 // mount LittleFS. If mount fail or /formatted.txt not found, format &  write /formatted.txt, then create /logs and find next file number
 // returns false if the filesystem could not be mounted

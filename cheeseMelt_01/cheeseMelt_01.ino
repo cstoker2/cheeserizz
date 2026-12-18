@@ -1,5 +1,5 @@
 //cheeseMelt_01.ino  use raspberry Pi Pico 2 on waveshare 2350 Tiny, Flash size: sketch 3mb, FS 1mb
-#define versionIndex 10  //bump whenever tweaks made 12-06-2026
+#define versionIndex 11  //bump whenever tweaks made 12-14-2026
 #include <PIO_DShot.h>
 #include "CRSFforArduino.hpp"
 #include <Adafruit_NeoPixel.h>
@@ -44,7 +44,7 @@ void serialStuffCB();
 Scheduler tasks1;
 
 Task meltyTask(0, TASK_FOREVER, &meltyTaskCB, &tasks1);           // restarted from from main 1x per period
-Task heading(0, 2, &headingCB, &tasks1);                          // enabled from from melty 
+Task heading(0, 2, &headingCB, &tasks1);                          // enabled from from melty
 Task translate(0, TRANSLATE_STEPS, &translateCB, &tasks1);        // restarted from melty 32x per period
 Task writeDshot(200, TASK_FOREVER, &writeDshotCB, &tasks1);       //200us
 Task serialStuff(200000, TASK_FOREVER, &serialStuffCB, &tasks1);  //0.2s
@@ -203,7 +203,7 @@ void translateCB() {
     log.rssi = radio.rssi;
     log.m1 = bot.m1;
     log.m2 = bot.m2;
-    bot.logging = logAppend(log);  // will return false after 320 samples
+    bot.logging = logAppend(log);  // will return false after 640 samples / 20 rotations
   }
 
   int i = translate.getRunCounter() - 1;
@@ -365,7 +365,7 @@ void accelerometerSetup() {
 
   lis.setRange(H3LIS331_RANGE_400_G);
   lis.setDataRate(LIS331_DATARATE_100_HZ);  //LIS331_DATARATE_400_HZ ?
-  lis.setLPFCutoff(LIS331_LPF_37_HZ);
+  lis.setLPFCutoff(LIS331_LPF_37_HZ);       // LIS331_LPF_37_HZ, LIS331_LPF_74_HZ, LIS331_LPF_292_HZ, LIS331_LPF_780_HZ
 
   // accel callibrate offsets
   int sampleCount = 150;

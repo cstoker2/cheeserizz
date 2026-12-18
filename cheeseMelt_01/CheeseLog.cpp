@@ -5,7 +5,7 @@
 static const char* LOG_DIR       = "/logs";
 static const char* FORMAT_MARKER = "/formatted.txt";  // must be found on flask partition to indicate format state
 
-static Log_t logBuf[LOG_CAPACITY];  //120 fit in 1mb partition
+static Log_t logBuf[LOG_CAPACITY];  //60 fit in 1mb partition
 static uint16_t logCnt = 0;
 static uint32_t nextFileNum = 1;
 
