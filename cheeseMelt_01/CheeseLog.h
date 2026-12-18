@@ -1,6 +1,6 @@
-// CheeseLog.h sample logging buffer using LittleFS on flash (1mb) and serial CSV transfer menu
+// CheeseLog.h sample logging buffer using LittleFS on flash (2mb) and serial CSV transfer menu
 // RP2350 (Waveshare RP2350-Tiny) arduino-pico core v6.4
-// Remember!! Tools > Flash Size: "4MB (Sketch: 3MB, FS: 1MB)"
+// Remember!! Tools > Flash Size: "4MB (Sketch: 2MB, FS: 2MB)"
 #pragma once
 #include <Arduino.h>
 
@@ -11,12 +11,13 @@ struct Log_t {
   int rssi;
   int m1;
   int m2;
+  float accelZ;
 };
 
-static_assert(sizeof(Log_t) == 24, "Log_t expected to be 24 bytes");
+static_assert(sizeof(Log_t) == 28, "Log_t expected to be 28 bytes");
 
 constexpr uint16_t LOG_CAPACITY  = 640;  // samples per file
-constexpr uint16_t LOG_MAX_FILES = 50;  // file number limit (1 MB FS fits ~60)
+constexpr uint16_t LOG_MAX_FILES = 50;  // file number limit (2 MB FS fits ~100)
 
 // mount LittleFS. If mount fail or /formatted.txt not found, format &  write /formatted.txt, then create /logs and find next file number
 // returns false if the filesystem could not be mounted

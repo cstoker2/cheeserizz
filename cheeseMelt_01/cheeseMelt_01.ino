@@ -1,5 +1,5 @@
-//cheeseMelt_01.ino  use raspberry Pi Pico 2 on waveshare 2350 Tiny, Flash size: sketch 3mb, FS 1mb
-#define versionIndex 11  //bump whenever tweaks made 12-14-2026
+//cheeseMelt_01.ino  use raspberry Pi Pico 2 on waveshare 2350 Tiny, Flash size: sketch 2mb, FS 2mb
+#define versionIndex 12  //bump whenever tweaks made 12-18-2026
 #include <PIO_DShot.h>
 #include "CRSFforArduino.hpp"
 #include <Adafruit_NeoPixel.h>
@@ -76,13 +76,14 @@ void setup() {
 
   if (DEBUGS) serialStuff.enable();
 
+  rp2040.resumeOtherCore();
+
   if (!logBegin()) {
     Serial.println("LittleFS mount failed!");
     //return;  // keep going even if logger is not working
   }
   Serial.println("Log FS prepared!");
 
-  rp2040.resumeOtherCore();
   rp2040.wdt_begin(1000);
   Serial.println("Setup0 complete");
 }
@@ -203,6 +204,7 @@ void translateCB() {
     log.rssi = radio.rssi;
     log.m1 = bot.m1;
     log.m2 = bot.m2;
+    log.accelZ = bot.accelZ;
     bot.logging = logAppend(log);  // will return false after 640 samples / 20 rotations
   }
 
@@ -277,10 +279,11 @@ void readAccelCB() {
   sensors_event_t event;
   lis.getEvent(&event);  //1.5ms
 
-  float y = abs((event.acceleration.y - accelOffsetX) / SENSORS_GRAVITY_STANDARD);  //convert to Gs
-  float x = abs((event.acceleration.x - accelOffsetY) / SENSORS_GRAVITY_STANDARD);
+  float y = abs((event.acceleration.y - accelOffsetY) / SENSORS_GRAVITY_STANDARD);  //convert to Gs
+  float x = abs((event.acceleration.x - accelOffsetX) / SENSORS_GRAVITY_STANDARD);
 
-  bot.accel = sqrt((y * y) + (x * x));  // diagonal vector
+  bot.accel = sqrt((y * y) + (x * x));                                            // diagonal vector
+  bot.accelZ = (event.acceleration.z - accelOffsetZ) / SENSORS_GRAVITY_STANDARD;  // in Gs, offset
 
   if (bot.accel < 2) {
     bot.accel = 0;

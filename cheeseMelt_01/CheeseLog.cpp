@@ -148,11 +148,11 @@ static void sendCsv(uint32_t num) {
     return;
   }
   Serial.println("====BEGIN====");
-  Serial.println("usec,accel,rpm,rssi,m1,m2");
+  Serial.println("usec,accel,rpm,rssi,m1,m2,accelZ");
   Log_t r;
   while (f.read((uint8_t*)&r, sizeof(r)) == sizeof(r)) {
-    Serial.printf("%lu,%.1f,%.0f,%d,%d,%d\n", (unsigned long)r.timestamp, r.accel, r.rpm,
-                  r.rssi, r.m1, r.m2);
+    Serial.printf("%lu,%.1f,%.0f,%d,%d,%d,%.1f\n", (unsigned long)r.timestamp, r.accel, r.rpm,
+                  r.rssi, r.m1, r.m2, r.accelZ);
   }
   f.close();
   Serial.println("====END====");

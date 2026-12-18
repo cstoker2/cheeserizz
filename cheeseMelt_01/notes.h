@@ -1,4 +1,5 @@
 /*
+12-18-26 Added Z accel to logging to help diagnose coining issue. Fixed acceloffset transposition, logging format setupissue.
 12-14-26 bumped log records up to 640 samples ...
 12-6-26 rpm float precision logging changed, graphs made. Renamed Log library.  Accel is noisy - maybe kalman or averaging to smooth?
 todo for PCB: add 47k / 4.7k divider for battery sense, rotate board orientation 90* for easier usb access, fix elrs footprint, move buffers from under MCU for flatter package, dedicates accel solder points.

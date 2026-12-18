@@ -100,6 +100,7 @@ struct Melty_t {
   int m2;
   int battVolts;
   float accel;
+  float accelZ;
   float rpm;
   float accelRadius;
   int radioHz;
